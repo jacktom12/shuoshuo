@@ -9968,6 +9968,15 @@ async function tmdbFetchJSON(type, page) {
               };
               showToast(messages[kind], kind === "delete" ? "delete" : "success");
             }
+
+            // 搜索结果卡片不会重渲染，必须手动复位按钮，否则会一直卡在“处理中…”
+            if (tmdbMode === "search") {
+              btn.disabled = false;
+              btn.textContent = "已加入";
+              setTimeout(() => {
+                if (btn.isConnected) btn.textContent = oldText;
+              }, 1200);
+            }
           } catch (err) {
             btn.disabled = false;
             btn.textContent = oldText;
