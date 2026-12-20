@@ -4519,6 +4519,13 @@ body.dark .tmdb-douban-link {
       .tmdb-admin-actions:has(.tmdb-admin-btn[data-kind="move-watched"]) {
         grid-template-columns: 1fr 1fr;
       }
+      .tmdb-admin-actions:has(.tmdb-admin-btn[data-kind="watching"]),
+      .tmdb-admin-actions:has(.tmdb-admin-btn[data-kind="move-watching"]) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .tmdb-admin-actions:has(.tmdb-admin-btn[data-kind="move-watching-watched"]) {
+        grid-template-columns: 1fr 1fr;
+      }
       .tmdb-admin-actions .tmdb-douban-link {
         grid-column: 1 / -1;
       }
@@ -4536,6 +4543,11 @@ body.dark .tmdb-douban-link {
       .tmdb-admin-btn[data-kind="watched"],
       .tmdb-admin-btn[data-kind="move-watched"] {
         background: rgba(167, 197, 163, .38);
+      }
+      .tmdb-admin-btn[data-kind="watching"],
+      .tmdb-admin-btn[data-kind="move-watching"],
+      .tmdb-admin-btn[data-kind="move-watching-watched"] {
+        background: rgba(124, 172, 222, .35);
       }
       .tmdb-admin-btn[data-kind="delete"] {
         background: rgba(229, 62, 62, .10);
@@ -4564,6 +4576,10 @@ body.dark .tmdb-douban-link {
         }
         .tmdb-admin-actions {
           gap: 6px;
+        }
+        .tmdb-admin-actions .tmdb-admin-btn {
+          padding-left: 4px;
+          padding-right: 4px;
         }
         .tmdb-modal-title {
           font-size: 1.05rem;
@@ -5544,6 +5560,32 @@ body {
             >
               <path d="M13 5h8m-8 7h8m-8 7h8M3 17l2 2l4-4" />
               <rect width="6" height="6" x="3" y="4" rx="1" />
+            </g>
+          </svg>
+        </button>
+        <button
+          class="menu-item"
+          id="openWatchingBtn"
+          title="正在看"
+          type="button"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="1em"
+            height="1em"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path d="M0 0h24v24H0z" fill="none" />
+            <g
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+              <circle cx="12" cy="12" r="3" />
             </g>
           </svg>
         </button>
@@ -9457,6 +9499,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const tmdbPaginationTop = document.getElementById("tmdbPaginationTop");
         const closeTmdbModal = document.getElementById("closeTmdbModal");
         const openWatchlistBtn = document.getElementById("openWatchlistBtn");
+        const openWatchingBtn = document.getElementById("openWatchingBtn");
         const openWatchedBtn = document.getElementById("openWatchedBtn");
         const openTmdbAdminBtn = document.getElementById("openTmdbAdminBtn");
 
@@ -9587,6 +9630,23 @@ async function tmdbFetchJSON(type, page) {
           return all;
         }
 
+        async function loadWatchingItems() {
+          const first = await tmdbFetchJSON("watching", 1);
+          const all = (first.results || []).map((it) => normalizeItem(it, it.media_type));
+          const totalPages = first.total_pages || 1;
+
+          if (totalPages > 1) {
+            const rest = await Promise.all(
+              Array.from({ length: totalPages - 1 }, (_, i) => tmdbFetchJSON("watching", i + 2)),
+            );
+            rest.forEach((data) => {
+              (data.results || []).forEach((it) => all.push(normalizeItem(it, it.media_type)));
+            });
+          }
+
+          return all;
+        }
+
         function renderGenreChips() {
           const chips = Object.entries(ALL_GENRES)
             .map(([id, name]) => {
@@ -9656,6 +9716,7 @@ async function tmdbFetchJSON(type, page) {
     ? `
       <div class="tmdb-admin-actions">
         <button class="tmdb-admin-btn" data-kind="watchlist" data-id="${item.id}" data-media="${item.media_type}">想看</button>
+        <button class="tmdb-admin-btn" data-kind="watching" data-id="${item.id}" data-media="${item.media_type}">在看</button>
         <button class="tmdb-admin-btn" data-kind="watched" data-id="${item.id}" data-media="${item.media_type}">看过</button>
         <a class="tmdb-douban-link" href="${doubanUrl}" target="_blank" rel="noopener noreferrer" title="在豆瓣查看">豆瓣</a>
       </div>
@@ -9663,8 +9724,17 @@ async function tmdbFetchJSON(type, page) {
     : tmdbMode === "watchlist"
     ? `
       <div class="tmdb-admin-actions">
+        <button class="tmdb-admin-btn" data-kind="move-watching" data-id="${item.id}" data-media="${item.media_type}" title="加入正在看并从想看移除">在看</button>
         <button class="tmdb-admin-btn" data-kind="move-watched" data-id="${item.id}" data-media="${item.media_type}" title="加入看过并从想看移除">看过</button>
         <button class="tmdb-admin-btn" data-kind="delete" data-id="${item.id}" data-media="${item.media_type}" title="从想看中删除">删除</button>
+        <a class="tmdb-douban-link" href="${doubanUrl}" target="_blank" rel="noopener noreferrer" title="在豆瓣查看">豆瓣</a>
+      </div>
+    `
+    : tmdbMode === "watching"
+    ? `
+      <div class="tmdb-admin-actions">
+        <button class="tmdb-admin-btn" data-kind="move-watching-watched" data-id="${item.id}" data-media="${item.media_type}" title="加入看过并从正在看移除">看过</button>
+        <button class="tmdb-admin-btn" data-kind="delete" data-id="${item.id}" data-media="${item.media_type}" title="从正在看中删除">删除</button>
         <a class="tmdb-douban-link" href="${doubanUrl}" target="_blank" rel="noopener noreferrer" title="在豆瓣查看">豆瓣</a>
       </div>
     `
@@ -9762,14 +9832,22 @@ async function tmdbFetchJSON(type, page) {
         }
 
         async function openTmdbModal(mode) {
-          openTmdbModalBase(mode, mode === "watchlist" ? "想看" : "看过");
+          openTmdbModalBase(
+            mode,
+            mode === "watchlist" ? "想看" : mode === "watching" ? "正在看" : "看过",
+          );
           tmdbSearchBar.style.display = "none";
           tmdbGrid.innerHTML = '<div class="tmdb-loading">载入中...</div>';
           tmdbPaginationTop.innerHTML = "";
           tmdbPagination.innerHTML = "";
 
           try {
-            tmdbRawItems = mode === "watchlist" ? await loadWatchlistItems() : await loadWatchedItems();
+            tmdbRawItems =
+              mode === "watchlist"
+                ? await loadWatchlistItems()
+                : mode === "watching"
+                ? await loadWatchingItems()
+                : await loadWatchedItems();
             renderTmdbGrid();
           } catch (err) {
             tmdbGrid.innerHTML = `<div class="tmdb-error">${esc(String(err.message || err))}</div>`;
@@ -9831,9 +9909,17 @@ async function tmdbFetchJSON(type, page) {
 
           const actionMap = {
             watchlist: "add_watchlist",
+            watching: "add_watching",
             watched: "add_watched",
             "move-watched": "move_to_watched",
-            delete: tmdbMode === "watchlist" ? "remove_watchlist" : "remove_watched",
+            "move-watching": "move_to_watching",
+            "move-watching-watched": "move_watching_to_watched",
+            delete:
+              tmdbMode === "watchlist"
+                ? "remove_watchlist"
+                : tmdbMode === "watching"
+                ? "remove_watching"
+                : "remove_watched",
           };
 
           const action = actionMap[kind];
@@ -9842,12 +9928,18 @@ async function tmdbFetchJSON(type, page) {
           btn.disabled = true;
           btn.textContent =
             kind === "delete" ? "删除中…" :
-            kind === "move-watched" ? "转移中…" : "处理中…";
+            kind === "move-watched" ||
+            kind === "move-watching" ||
+            kind === "move-watching-watched" ? "转移中…" : "处理中…";
 
           try {
             await tmdbAction(action, id, media);
 
-            if (tmdbMode === "watchlist" || tmdbMode === "watched") {
+            if (
+              tmdbMode === "watchlist" ||
+              tmdbMode === "watched" ||
+              tmdbMode === "watching"
+            ) {
               tmdbRawItems = tmdbRawItems.filter(
                 (it) => !(Number(it.id) === id && it.media_type === media)
               );
@@ -9862,9 +9954,17 @@ async function tmdbFetchJSON(type, page) {
             if (typeof showToast === "function") {
               const messages = {
                 watchlist: "已加入想看",
+                watching: "已加入正在看",
                 watched: "已加入看过",
                 "move-watched": "已移入看过",
-                delete: tmdbMode === "watchlist" ? "已从想看删除" : "已从看过删除",
+                "move-watching": "已移入正在看",
+                "move-watching-watched": "已移入看过",
+                delete:
+                  tmdbMode === "watchlist"
+                    ? "已从想看删除"
+                    : tmdbMode === "watching"
+                    ? "已从正在看删除"
+                    : "已从看过删除",
               };
               showToast(messages[kind], kind === "delete" ? "delete" : "success");
             }
@@ -9891,6 +9991,12 @@ async function tmdbFetchJSON(type, page) {
           e.preventDefault();
           openTmdbModal("watchlist");
           if (typeof setActiveMenu === "function") setActiveMenu("openWatchlistBtn");
+        });
+
+        openWatchingBtn && openWatchingBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          openTmdbModal("watching");
+          if (typeof setActiveMenu === "function") setActiveMenu("openWatchingBtn");
         });
 
         openWatchedBtn && openWatchedBtn.addEventListener("click", (e) => {
